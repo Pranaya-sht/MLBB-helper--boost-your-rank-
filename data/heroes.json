@@ -1297,6 +1297,18 @@
     ]
   },
   {
+    "name": "Hirara",
+    "role": "Jungler",
+    "damage_type": "Physical",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "assassin",
+      "chase",
+      "finisher"
+    ]
+  },
+  {
     "name": "Hylos",
     "role": "Roamer",
     "damage_type": "Mixed",
@@ -1544,6 +1556,19 @@
       "support",
       "control",
       "charge"
+    ]
+  },
+  {
+    "name": "Kalea",
+    "role": "Roamer",
+    "damage_type": "Physical",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "support",
+      "fighter",
+      "control",
+      "regen"
     ]
   },
   {
@@ -1869,6 +1894,18 @@
     ]
   },
   {
+    "name": "Lukas",
+    "role": "Exp Laner",
+    "damage_type": "Physical",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "fighter",
+      "regen",
+      "damage"
+    ]
+  },
+  {
     "name": "Lunox",
     "role": "Mid Laner",
     "damage_type": "Magic",
@@ -1959,6 +1996,18 @@
     "tags": [
       "mage",
       "push"
+    ]
+  },
+  {
+    "name": "Marcel",
+    "role": "Roamer",
+    "damage_type": "Physical",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "support",
+      "crowd control",
+      "support"
     ]
   },
   {
@@ -2244,6 +2293,18 @@
     "tags": []
   },
   {
+    "name": "Obsidia",
+    "role": "Gold Laner",
+    "damage_type": "Physical",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "marksman",
+      "finisher",
+      "damage"
+    ]
+  },
+  {
     "name": "Odette",
     "role": "Mid Laner",
     "damage_type": "Magic",
@@ -2513,6 +2574,19 @@
     ]
   },
   {
+    "name": "Sora",
+    "role": "Exp Laner",
+    "damage_type": "Physical",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "fighter",
+      "assassin",
+      "charge",
+      "burst"
+    ]
+  },
+  {
     "name": "Sun",
     "role": "Mid Laner",
     "damage_type": "Mixed",
@@ -2521,6 +2595,19 @@
     ],
     "synergies": [],
     "tags": []
+  },
+  {
+    "name": "Suyou",
+    "role": "Jungler",
+    "damage_type": "Physical",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "assassin",
+      "fighter",
+      "chase",
+      "burst"
+    ]
   },
   {
     "name": "Terizla",
@@ -2903,6 +2990,18 @@
     ]
   },
   {
+    "name": "Zetian",
+    "role": "Mid Laner",
+    "damage_type": "Magic",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "mage",
+      "damage",
+      "crowd control"
+    ]
+  },
+  {
     "name": "Zhask",
     "role": "Mid Laner",
     "damage_type": "Magic",
@@ -2911,6 +3010,18 @@
     "tags": [
       "mage",
       "chase"
+    ]
+  },
+  {
+    "name": "Zhuxin",
+    "role": "Mid Laner",
+    "damage_type": "Magic",
+    "counters": [],
+    "synergies": [],
+    "tags": [
+      "mage",
+      "damage",
+      "crowd control"
     ]
   },
   {

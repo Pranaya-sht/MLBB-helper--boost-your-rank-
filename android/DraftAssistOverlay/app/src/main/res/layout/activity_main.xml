@@ -20,7 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Manual pick/ban entry only. No screen capture, no automation."
+            android:text="Scan the draft screen, confirm or edit each suggested hero, then get advice. Manual entry remains available."
             android:textSize="13sp" />
 
         <TextView
@@ -34,8 +34,22 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/default_api"
-            android:inputType="textUri"
-            android:text="@string/default_api" />
+            android:inputType="textUri" />
+
+        <Button
+            android:id="@+id/btnTestApi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Test API connection" />
+
+        <TextView
+            android:id="@+id/apiStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Enter the API address, then test the connection."
+            android:textSize="13sp" />
 
         <Button
             android:id="@+id/btnStart"

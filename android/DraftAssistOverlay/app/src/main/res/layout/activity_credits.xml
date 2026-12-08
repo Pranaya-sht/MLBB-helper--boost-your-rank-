@@ -41,7 +41,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="This app uses manual draft entry only. It does not read game memory, capture the screen, or automate inputs."
+            android:text="Recent hero roles and icons from MLBBDex / Mobile Legends Wiki (CC BY-SA). See mlbbdex.com/en/api-doc."
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="The scan uses one screen frame after your Android capture approval. Review hero names before advice. It does not read game memory or automate inputs."
             android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>

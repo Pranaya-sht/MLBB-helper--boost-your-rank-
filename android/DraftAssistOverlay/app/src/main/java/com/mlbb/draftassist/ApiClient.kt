@@ -6,7 +6,19 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import android.util.Base64
 import java.util.concurrent.TimeUnit
+
+data class HeroDetection(
+    val hero: String,
+    val confidence: Double,
+    val side: String,
+    val team: String,
+    val slot: Int,
+    val reviewNeeded: Boolean,
+    val alternatives: List<String>
+)
+data class DraftScanResult(val detections: List<HeroDetection>, val supportedHeroes: Int)
 
 object ApiClient {
     private val client = OkHttpClient.Builder()
@@ -16,18 +28,30 @@ object ApiClient {
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
+    fun health(apiBase: String): String {
+        val request = Request.Builder().url("$apiBase/health").get().build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return "API returned HTTP ${response.code}"
+            val data = JSONObject(response.body?.string().orEmpty())
+            if (!data.optBoolean("ok")) return "API health check failed"
+            return "Connected: ${data.optInt("heroes")} heroes, " +
+                "model ${if (data.optBoolean("win_model")) "ready" else "unavailable"}"
+        }
+    }
+
     fun draftAdvice(
         apiBase: String,
         allies: List<String>,
         enemies: List<String>,
-        banned: List<String>
+        banned: List<String>,
+        firstPickSide: String
     ): String {
         val bodyJson = JSONObject()
             .put("allies", JSONArray(allies))
             .put("enemies", JSONArray(enemies))
             .put("banned", JSONArray(banned))
             .put("enemy_items", JSONArray())
-            .put("first_pick_side", "blue")
+            .put("first_pick_side", firstPickSide)
 
         val request = Request.Builder()
             .url("$apiBase/draft-advice")
@@ -37,25 +61,63 @@ object ApiClient {
         client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                return "API error ${response.code}: $raw"
+                val detail = try {
+                    JSONObject(raw).optString("detail", raw)
+                } catch (_: Exception) {
+                    raw
+                }
+                return "API error ${response.code}: $detail"
             }
             return formatAdvice(JSONObject(raw))
         }
     }
 
+    fun detectDraft(apiBase: String, jpeg: ByteArray): DraftScanResult {
+        val payload = JSONObject().put("image_base64", Base64.encodeToString(jpeg, Base64.NO_WRAP))
+        val request = Request.Builder()
+            .url("$apiBase/detect-draft")
+            .post(payload.toString().toRequestBody(jsonMedia))
+            .build()
+        client.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException("Detection API ${response.code}: $raw")
+            val result = JSONObject(raw)
+            val rows = result.optJSONArray("detections") ?: JSONArray()
+            val detections = (0 until rows.length()).map { index ->
+                val row = rows.getJSONObject(index)
+                HeroDetection(
+                    row.getString("hero"),
+                    row.optDouble("confidence", 0.0),
+                    row.optString("side", "unknown"),
+                    row.optString("team", "unknown"),
+                    row.optInt("slot", 0),
+                    row.optBoolean("review_needed", false),
+                    row.optJSONArray("alternatives")?.let { choices ->
+                        (0 until choices.length()).map { choices.getString(it) }
+                    } ?: emptyList()
+                )
+            }
+            return DraftScanResult(detections, result.optInt("supported_heroes", 0))
+        }
+    }
+
     private fun formatAdvice(obj: JSONObject): String {
         val sb = StringBuilder()
-        val win = obj.optDouble("win_probability", Double.NaN)
-        if (!win.isNaN()) {
-            sb.append("Win prob: ").append(String.format("%.1f%%", win * 100.0)).append('\n')
-        }
-        sb.append("Source: ").append(obj.optString("scoring_source", "?")).append('\n')
-        sb.append(obj.optString("disclaimer", "")).append("\n\n")
+        sb.append("Suggested picks:\n")
+        appendRecommendations(sb, obj.optJSONArray("pick_recommendations"))
+        sb.append("\nSuggested bans:\n")
+        appendRecommendations(sb, obj.optJSONArray("ban_recommendations"))
 
-        sb.append("Synergy:\n")
+        sb.append("\nSynergy:\n")
         appendChips(sb, obj.optJSONArray("synergy_chips"))
         sb.append("\nCounters:\n")
         appendChips(sb, obj.optJSONArray("counter_chips"))
+
+        val win = obj.optDouble("win_probability", Double.NaN)
+        if (!win.isNaN()) {
+            sb.append("\nExperimental win estimate: ")
+                .append(String.format("%.1f%%", win * 100.0)).append('\n')
+        }
 
         val item = obj.optJSONObject("suggested_item")
         if (item != null) {
@@ -84,6 +146,8 @@ object ApiClient {
                     .append('\n')
             }
         }
+        sb.append("\nSource: ").append(obj.optString("scoring_source", "?"))
+        sb.append("\n").append(obj.optString("disclaimer", ""))
         return sb.toString().trim()
     }
 
@@ -96,6 +160,22 @@ object ApiClient {
             val chip = arr.getJSONObject(i)
             val limited = if (chip.optBoolean("low_confidence")) " [limited data]" else ""
             sb.append("- ").append(chip.optString("text")).append(limited).append('\n')
+        }
+    }
+
+    private fun appendRecommendations(sb: StringBuilder, arr: JSONArray?) {
+        if (arr == null || arr.length() == 0) {
+            sb.append("- (none)\n")
+            return
+        }
+        for (i in 0 until minOf(arr.length(), 5)) {
+            val rec = arr.getJSONObject(i)
+            sb.append("- ").append(rec.optString("hero"))
+            val role = rec.optString("role")
+            if (role.isNotBlank()) sb.append(" (").append(role).append(')')
+            val reason = rec.optString("reason")
+            if (reason.isNotBlank()) sb.append(": ").append(reason)
+            sb.append('\n')
         }
     }
 }

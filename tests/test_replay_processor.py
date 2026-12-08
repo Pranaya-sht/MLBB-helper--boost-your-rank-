@@ -1,6 +1,7 @@
 import pytest
 import os
 import tempfile
+import numpy as np
 from core.models import MatchTimeline
 from vision.replay_processor import ReplayProcessor
 
@@ -35,6 +36,51 @@ def test_replay_processor_simulation():
     assert re.match(r'^\d+/\d+/\d+$', timeline.ally_kda)
     assert timeline.ally_total_gold > 0
     assert timeline.enemy_total_gold > 0
+    assert timeline.is_simulated
+
+
+def test_missing_replay_is_not_presented_as_a_simulation():
+    processor = ReplayProcessor(use_mock_vision=False)
+    with pytest.raises(FileNotFoundError):
+        processor.process_video("non_existent_file.mp4")
+
+
+def test_real_replay_with_unreadable_metrics_does_not_invent_gold_or_events(tmp_path, monkeypatch):
+    import cv2
+
+    class FakeCapture:
+        def isOpened(self):
+            return True
+
+        def get(self, property_id):
+            return 30 if property_id == cv2.CAP_PROP_FPS else 1
+
+        def set(self, property_id, value):
+            pass
+
+        def read(self):
+            return True, np.zeros((32, 32, 3), dtype=np.uint8)
+
+        def release(self):
+            pass
+
+    video = tmp_path / "replay.mp4"
+    video.touch()
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: FakeCapture())
+    processor = ReplayProcessor(use_mock_vision=True)
+    processor.use_mock_vision = False
+    processor.ocr.extract_metrics = lambda frame, seconds: {
+        "timer": "00:00", "ally_gold": None, "enemy_gold": None, "kda": None
+    }
+    processor.matcher.detect_active_elements = lambda frame, category: []
+
+    timeline = processor.process_video(str(video))
+
+    assert not timeline.is_simulated
+    assert not timeline.has_gold_data
+    assert not timeline.has_kda_data
+    assert timeline.gold_diff_history == []
+    assert timeline.events == []
 
 def test_save_timeline_to_json():
     processor = ReplayProcessor(use_mock_vision=True)

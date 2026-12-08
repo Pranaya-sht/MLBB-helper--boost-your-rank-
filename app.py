@@ -627,18 +627,26 @@ with tab_replay:
         # Set use_mock_vision if running simulated_match
         use_mock = (uploaded_file_path == "simulated_match.mp4")
         
-        processor = ReplayProcessor(use_mock_vision=use_mock)
-        timeline = processor.process_video(uploaded_file_path, sample_interval_seconds=sample_interval, progress_callback=update_progress)
-        
-        progress_bar.progress(1.0)
-        progress_text.text("Analysis Complete! Generating visual dashboard...")
-        
-        # Store timeline in session state to persist between page interactions
-        st.session_state["active_timeline"] = timeline
+        try:
+            processor = ReplayProcessor(use_mock_vision=use_mock)
+            timeline = processor.process_video(
+                uploaded_file_path,
+                sample_interval_seconds=sample_interval,
+                progress_callback=update_progress,
+            )
+        except (OSError, ValueError) as exc:
+            st.session_state.pop("active_timeline", None)
+            st.error(f"Could not analyze replay: {exc}")
+        else:
+            progress_bar.progress(1.0)
+            progress_text.text("Analysis Complete! Generating visual dashboard...")
+            st.session_state["active_timeline"] = timeline
 
     # Render results if timeline is in session state
     if "active_timeline" in st.session_state:
         timeline: MatchTimeline = st.session_state["active_timeline"]
+        if not timeline.is_simulated and not timeline.has_gold_data:
+            st.warning("No reliable gold readings were found in this replay. Gold stats and gold-based advice are unavailable.")
         
         st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
         
@@ -649,34 +657,38 @@ with tab_replay:
         lead_label = "Ally Gold Lead" if gold_lead >= 0 else "Enemy Gold Lead"
         lead_delta_type = "up" if gold_lead >= 0 else "down"
         lead_arrow = "+" if gold_lead >= 0 else ""
+        game_time_display = timeline.gold_diff_history[-1]["timestamp"] if timeline.gold_diff_history else "N/A"
+        kda_display = timeline.ally_kda if timeline.has_kda_data else "N/A"
+        gold_display = f"{timeline.ally_total_gold:,} / {timeline.enemy_total_gold:,}" if timeline.has_gold_data else "N/A"
+        lead_display = f"{lead_arrow}{gold_lead:,}" if timeline.has_gold_data else "N/A"
         
         with sum_c1:
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">Game Time</div>
-                <div class="metric-value">{timeline.gold_diff_history[-1]["timestamp"] if timeline.gold_diff_history else "00:00"}</div>
+                <div class="metric-value">{game_time_display}</div>
             </div>
             """, unsafe_allow_html=True)
         with sum_c2:
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">Ally KDA</div>
-                <div class="metric-value">{timeline.ally_kda}</div>
+                <div class="metric-value">{kda_display}</div>
             </div>
             """, unsafe_allow_html=True)
         with sum_c3:
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">Total Gold (Ally/Enemy)</div>
-                <div class="metric-value">{timeline.ally_total_gold:,} / {timeline.enemy_total_gold:,}</div>
+                <div class="metric-value">{gold_display}</div>
             </div>
             """, unsafe_allow_html=True)
         with sum_c4:
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">{lead_label}</div>
-                <div class="metric-value">{lead_arrow}{gold_lead:,}</div>
-                <div class="metric-delta delta-{lead_delta_type}">💰 {lead_arrow}{gold_lead:,}</div>
+                <div class="metric-value">{lead_display}</div>
+                <div class="metric-delta delta-{lead_delta_type}">💰 {lead_display}</div>
             </div>
             """, unsafe_allow_html=True)
 
@@ -788,10 +800,12 @@ with tab_replay:
         
         # Prepare JSON string
         timeline_dict = {
-            "ally_total_gold": timeline.ally_total_gold,
-            "enemy_total_gold": timeline.enemy_total_gold,
-            "gold_difference": timeline.ally_total_gold - timeline.enemy_total_gold,
-            "ally_kda": timeline.ally_kda,
+            "ally_total_gold": timeline.ally_total_gold if timeline.has_gold_data else None,
+            "enemy_total_gold": timeline.enemy_total_gold if timeline.has_gold_data else None,
+            "gold_difference": gold_lead if timeline.has_gold_data else None,
+            "ally_kda": timeline.ally_kda if timeline.has_kda_data else None,
+            "is_simulated": timeline.is_simulated,
+            "has_gold_data": timeline.has_gold_data,
             "gold_diff_history": timeline.gold_diff_history,
             "events": [
                 {

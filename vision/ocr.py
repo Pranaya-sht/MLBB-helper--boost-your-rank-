@@ -24,8 +24,7 @@ class GameOCR:
                 # Initialize reader for English, disable GPU if not available to avoid warnings
                 self.reader = easyocr.Reader(['en'], gpu=False)
             except Exception as e:
-                print(f"Warning: Failed to initialize EasyOCR ({e}). Falling back to mock mode.")
-                self.use_mock = True
+                print(f"Warning: Failed to initialize EasyOCR ({e}). OCR metrics unavailable.")
 
     def crop_frame(self, frame: np.ndarray, region_name: str) -> np.ndarray:
         h, w = frame.shape[:2]
@@ -81,7 +80,7 @@ class GameOCR:
     def extract_metrics(self, frame: np.ndarray, frame_seconds: int = 0) -> Dict[str, Any]:
         """
         Extracts timer, gold, and KDA metrics from a single frame.
-        If OCR fails or is in mock mode, returns simulated metrics based on frame_seconds.
+        Simulated metrics are returned only in explicit mock mode.
         """
         if self.use_mock:
             # Generate realistic mock data based on video seconds

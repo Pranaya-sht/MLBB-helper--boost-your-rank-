@@ -475,6 +475,15 @@
     ]
   },
   {
+    "name": "Hirara",
+    "role": "Jungler",
+    "tags": [
+      "assassin",
+      "chase",
+      "finisher"
+    ]
+  },
+  {
     "name": "Hylos",
     "role": "Roamer",
     "tags": [
@@ -552,6 +561,16 @@
       "support",
       "control",
       "charge"
+    ]
+  },
+  {
+    "name": "Kalea",
+    "role": "Roamer",
+    "tags": [
+      "support",
+      "fighter",
+      "control",
+      "regen"
     ]
   },
   {
@@ -658,6 +677,15 @@
     ]
   },
   {
+    "name": "Lukas",
+    "role": "Exp Laner",
+    "tags": [
+      "fighter",
+      "regen",
+      "damage"
+    ]
+  },
+  {
     "name": "Lunox",
     "role": "Mid Laner",
     "tags": [
@@ -683,6 +711,15 @@
     "tags": [
       "mage",
       "push"
+    ]
+  },
+  {
+    "name": "Marcel",
+    "role": "Roamer",
+    "tags": [
+      "support",
+      "crowd control",
+      "support"
     ]
   },
   {
@@ -790,6 +827,15 @@
     "tags": []
   },
   {
+    "name": "Obsidia",
+    "role": "Gold Laner",
+    "tags": [
+      "marksman",
+      "finisher",
+      "damage"
+    ]
+  },
+  {
     "name": "Odette",
     "role": "Mid Laner",
     "tags": [
@@ -885,9 +931,29 @@
     ]
   },
   {
+    "name": "Sora",
+    "role": "Exp Laner",
+    "tags": [
+      "fighter",
+      "assassin",
+      "charge",
+      "burst"
+    ]
+  },
+  {
     "name": "Sun",
     "role": "Mid Laner",
     "tags": []
+  },
+  {
+    "name": "Suyou",
+    "role": "Jungler",
+    "tags": [
+      "assassin",
+      "fighter",
+      "chase",
+      "burst"
+    ]
   },
   {
     "name": "Terizla",
@@ -1022,11 +1088,29 @@
     ]
   },
   {
+    "name": "Zetian",
+    "role": "Mid Laner",
+    "tags": [
+      "mage",
+      "damage",
+      "crowd control"
+    ]
+  },
+  {
     "name": "Zhask",
     "role": "Mid Laner",
     "tags": [
       "mage",
       "chase"
+    ]
+  },
+  {
+    "name": "Zhuxin",
+    "role": "Mid Laner",
+    "tags": [
+      "mage",
+      "damage",
+      "crowd control"
     ]
   },
   {

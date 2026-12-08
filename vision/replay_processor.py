@@ -10,7 +10,7 @@ from vision.template_match import TemplateMatcher
 class ReplayProcessor:
     def __init__(self, use_mock_vision: bool = False, reference_dir: str = None):
         self.ocr = GameOCR(use_mock=use_mock_vision)
-        self.matcher = TemplateMatcher(reference_dir=reference_dir)
+        self.matcher = TemplateMatcher(reference_dir=reference_dir, load_hero_templates=False)
         self.use_mock_vision = use_mock_vision
 
     def parse_time_to_seconds(self, time_str: str) -> int:
@@ -29,19 +29,21 @@ class ReplayProcessor:
     def process_video(self, video_path: str, sample_interval_seconds: int = 5, progress_callback=None) -> MatchTimeline:
         """
         Processes a local video recording.
-        If the file does not exist or fails to open, falls back to a simulated match.
+        Simulation is only used when explicitly requested.
         """
+        if sample_interval_seconds <= 0:
+            raise ValueError("sample_interval_seconds must be positive")
         timeline = MatchTimeline()
-        
-        # Check if video file exists. If not, trigger simulation.
-        if not os.path.exists(video_path) or self.use_mock_vision:
-            print(f"Video file '{video_path}' not found or mock vision enabled. Running simulation.")
+
+        if self.use_mock_vision:
             return self.simulate_match(sample_interval_seconds, progress_callback)
+        if not os.path.exists(video_path):
+            raise FileNotFoundError(f"Video file not found: {video_path}")
 
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
-            print(f"Failed to open video file '{video_path}'. Running simulation.")
-            return self.simulate_match(sample_interval_seconds, progress_callback)
+            cap.release()
+            raise ValueError(f"Could not open video file: {video_path}")
 
         fps = cap.get(cv2.CAP_PROP_FPS)
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -50,7 +52,7 @@ class ReplayProcessor:
         if duration_seconds <= 0:
             duration_seconds = 600  # Default 10 minutes if parsing failed
 
-        frame_step = int(fps * sample_interval_seconds) if fps > 0 else 150
+        frame_step = max(1, int(fps * sample_interval_seconds)) if fps > 0 else 150
 
         print(f"Processing video: {video_path}")
         print(f"FPS: {fps}, Total Frames: {total_frames}, Duration: {duration_seconds}s")
@@ -72,36 +74,37 @@ class ReplayProcessor:
             metrics = self.ocr.extract_metrics(frame, seconds)
             timer_str = metrics.get("timer") or f"{seconds // 60:02d}:{seconds % 60:02d}"
             
-            # Extract detected items and objectives
-            detected_heroes = self.matcher.detect_active_elements(frame, "heroes")
+            # Hero detection needs known scoreboard slots; full-frame matching is
+            # expensive and its output is not yet used in the timeline.
             detected_items = self.matcher.detect_active_elements(frame, "items")
             detected_objectives = self.matcher.detect_active_elements(frame, "objectives")
 
-            ally_gold = metrics.get("ally_gold") or (2000 + int((seconds / 60) * 1900))
-            enemy_gold = metrics.get("enemy_gold") or (2000 + int((seconds / 60) * 1850))
-            gold_diff = ally_gold - enemy_gold
-            
-            kda = metrics.get("kda") or "0/0/0"
-            enemy_kda = "0/0/0"  # Scoreboard extraction can be added in Phase 2
-            
-            # Record gold difference
-            timeline.gold_diff_history.append({
-                "timestamp": timer_str,
-                "seconds": seconds,
-                "gold_diff": gold_diff,
-                "ally_gold": ally_gold,
-                "enemy_gold": enemy_gold
-            })
+            ally_gold = metrics.get("ally_gold")
+            enemy_gold = metrics.get("enemy_gold")
+            kda = metrics.get("kda")
+            if kda:
+                timeline.ally_kda = kda
+                timeline.has_kda_data = True
 
-            # Run rule-based commentary engine
-            events = HeuristicRules.evaluate_game_state(
-                timestamp=timer_str,
-                seconds=seconds,
-                gold_diff=gold_diff,
-                ally_kda=kda,
-                enemy_kda=enemy_kda
-            )
-            timeline.events.extend(events)
+            if ally_gold is not None and enemy_gold is not None:
+                gold_diff = ally_gold - enemy_gold
+                timeline.gold_diff_history.append({
+                    "timestamp": timer_str,
+                    "seconds": seconds,
+                    "gold_diff": gold_diff,
+                    "ally_gold": ally_gold,
+                    "enemy_gold": enemy_gold,
+                })
+                timeline.ally_total_gold = ally_gold
+                timeline.enemy_total_gold = enemy_gold
+                timeline.has_gold_data = True
+                timeline.events.extend(HeuristicRules.evaluate_game_state(
+                    timestamp=timer_str,
+                    seconds=seconds,
+                    gold_diff=gold_diff,
+                    ally_kda=kda or "",
+                    enemy_kda="",  # Enemy KDA is not extracted yet.
+                ))
 
             # Detect objective changes
             for obj in detected_objectives:
@@ -125,11 +128,6 @@ class ReplayProcessor:
                     ))
             last_items = set(detected_items)
 
-            # Set current timeline state to last frame metrics
-            timeline.ally_total_gold = ally_gold
-            timeline.enemy_total_gold = enemy_gold
-            timeline.ally_kda = kda
-
             current_frame += frame_step
             
             if progress_callback:
@@ -147,7 +145,9 @@ class ReplayProcessor:
         Simulates a realistic 12-minute match with realistic game progression,
         gold swings, item purchases, and critical objective fights.
         """
-        timeline = MatchTimeline()
+        if sample_interval_seconds <= 0:
+            raise ValueError("sample_interval_seconds must be positive")
+        timeline = MatchTimeline(is_simulated=True, has_gold_data=True, has_kda_data=True)
         duration_seconds = 720  # 12 minutes
         steps = duration_seconds // sample_interval_seconds
 
@@ -224,10 +224,12 @@ class ReplayProcessor:
 
     def save_timeline_to_json(self, timeline: MatchTimeline, filepath: str):
         data = {
-            "ally_total_gold": timeline.ally_total_gold,
-            "enemy_total_gold": timeline.enemy_total_gold,
-            "gold_difference": timeline.ally_total_gold - timeline.enemy_total_gold,
-            "ally_kda": timeline.ally_kda,
+            "ally_total_gold": timeline.ally_total_gold if timeline.has_gold_data else None,
+            "enemy_total_gold": timeline.enemy_total_gold if timeline.has_gold_data else None,
+            "gold_difference": timeline.ally_total_gold - timeline.enemy_total_gold if timeline.has_gold_data else None,
+            "ally_kda": timeline.ally_kda if timeline.has_kda_data else None,
+            "is_simulated": timeline.is_simulated,
+            "has_gold_data": timeline.has_gold_data,
             "gold_diff_history": timeline.gold_diff_history,
             "events": [
                 {

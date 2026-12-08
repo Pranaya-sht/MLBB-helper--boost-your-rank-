@@ -28,6 +28,10 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+*.iml
+android/**/.gradle/
+android/**/build/
+android/**/local.properties
 
 # Streamlit runtime
 .streamlit/secrets.toml

@@ -15,7 +15,7 @@ object Prefs {
 
     fun getApiBase(context: Context): String {
         return context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
-            .getString(KEY_API, "http://192.168.1.10:8000")
-            ?: "http://192.168.1.10:8000"
+            .getString(KEY_API, "")
+            ?: ""
     }
 }

@@ -38,3 +38,6 @@ class MatchTimeline:
     enemy_total_gold: int = 0
     ally_kda: str = "0/0/0"
     enemy_kda: str = "0/0/0"
+    is_simulated: bool = False
+    has_gold_data: bool = False
+    has_kda_data: bool = False

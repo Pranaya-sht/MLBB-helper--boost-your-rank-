@@ -10,11 +10,12 @@ CATALOG_PATH = os.path.join(ROOT, "data", "vision_dataset", "catalog.json")
 
 
 class TemplateMatcher:
-    def __init__(self, reference_dir: str = None):
+    def __init__(self, reference_dir: str = None, load_hero_templates: bool = True):
         if reference_dir is None:
             current_dir = os.path.dirname(os.path.abspath(__file__))
             reference_dir = os.path.join(current_dir, "..", "data", "reference_icons")
         self.reference_dir = reference_dir
+        self.load_hero_templates = load_hero_templates
 
         # templates[category][item_name] = image_array
         self.templates: Dict[str, Dict[str, np.ndarray]] = {
@@ -45,12 +46,13 @@ class TemplateMatcher:
             pass
 
     def load_templates(self):
-        self._load_catalog_name_map()
+        if self.load_hero_templates:
+            self._load_catalog_name_map()
 
         # Prefer scraped vision dataset (default + all skin variants)
         vision_hero_dir = os.path.join(VISION_TEMPLATES, "heroes")
         vision_skin_dir = os.path.join(VISION_TEMPLATES, "skins")
-        if os.path.isdir(vision_hero_dir):
+        if self.load_hero_templates and os.path.isdir(vision_hero_dir):
             for filename in os.listdir(vision_hero_dir):
                 if not filename.lower().endswith((".png", ".jpg")):
                     continue
@@ -61,7 +63,7 @@ class TemplateMatcher:
                     display = self.hero_display_names.get(key, key.replace("_", " ").title())
                     self._register_hero_template(key, img, display)
 
-        if os.path.isdir(vision_skin_dir):
+        if self.load_hero_templates and os.path.isdir(vision_skin_dir):
             for filename in os.listdir(vision_skin_dir):
                 if not filename.lower().endswith((".png", ".jpg")):
                     continue
@@ -73,14 +75,15 @@ class TemplateMatcher:
                     display = self.hero_display_names.get(hero_slug, hero_slug.replace("_", " ").title())
                     self._register_hero_template(key, img, display)
 
-        if self.templates["heroes"]:
-            return
-
         if not os.path.exists(self.reference_dir):
             return
 
         categories = ["heroes", "items", "objectives"]
         for cat in categories:
+            if cat == "heroes" and not self.load_hero_templates:
+                continue
+            if cat == "heroes" and self.templates["heroes"]:
+                continue
             cat_dir = os.path.join(self.reference_dir, cat)
             if os.path.exists(cat_dir):
                 for filename in os.listdir(cat_dir):
@@ -151,16 +154,10 @@ class TemplateMatcher:
     def detect_active_elements(self, frame: np.ndarray, category: str) -> List[str]:
         """
         Given a full frame, attempts to locate all matching templates in that category.
-        If no templates exist in the directory, returns mock data for demonstration purposes.
+        Returns no detections when no templates are available.
         """
         category_templates = self.templates.get(category, {})
         if not category_templates:
-            if category == "heroes":
-                return ["Tigreal", "Layla", "Gusion"]
-            elif category == "items":
-                return ["Athena's Shield", "Sea Halberd"]
-            elif category == "objectives":
-                return ["Turtle"]
             return []
 
         detected = []
